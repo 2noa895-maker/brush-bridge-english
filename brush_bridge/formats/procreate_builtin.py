@@ -3,7 +3,7 @@
 Brushes that use Procreate's bundled library (``bundledShapePath`` / ``bundledGrainPath``) do not carry
 the image itself, and those images cannot be redistributed. To keep the character of such brushes when
 converting, we synthesise an image of the same kind from keywords in the file name: canvas weave,
-mottled acrylic, rust blotches, splatters, charcoal grain, wood, flat bristle stamps, leaves, ink blots…
+mottled acrylic, rust blotches, splatters, charcoal grain, wood, flat bristle stamps, leaves, ink blots...
 All images are white = paint (``L`` mode); grains tile seamlessly.
 
 Users who have the original images (e.g. exported from their own Procreate) can drop them into a
@@ -74,7 +74,7 @@ def library_has(name: str) -> bool:
 
 
 def library_image(name: str) -> Optional[Image.Image]:
-    """The user's copy of a Procreate built-in image (``Brush-Preset-Ink.jpg``…), or None."""
+    """The user's copy of a Procreate built-in image (``Brush-Preset-Ink.jpg``, etc.), or None."""
     base = os.path.basename((name or "").replace("\\", "/")).strip().lower()
     if not base:
         return None

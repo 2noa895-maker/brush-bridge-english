@@ -128,7 +128,7 @@ def test_color_channel_roundtrip():
 def test_edge_and_color_shift_columns(tmp_path):
     from brush_bridge.core.model import EdgeEffect
 
-    b = Brush(name="效果", size_px=40,
+    b = Brush(name="Effects", size_px=40,
               color=ColorDynamics(saturation_jitter=0.13, saturation_pressure=-0.13, brightness_pressure=-0.08,
                                   brightness_down=0.08, brightness_up=0.0, per_tip=True),
               edge=EdgeEffect(opacity=0.14, darken=0.27))
@@ -151,7 +151,7 @@ def test_edge_and_color_shift_columns(tmp_path):
 
 
 def test_secondary_color_follows_tilt_and_pressure(tmp_path):
-    b = Brush(name="双色", size_px=40, color=ColorDynamics(fg_bg_tilt=1.0, per_tip=True))
+    b = Brush(name="Two tone", size_px=40, color=ColorDynamics(fg_bg_tilt=1.0, per_tip=True))
     v = _variant(CspCodec().write([b], tmp_path / "tilt.sut")[0])
     assert v["BrushChangePatternColor"] == 1 and v["BrushSubColor"] == 100
     assert decode_effector(v["BrushSubColorEffector"]).enabled & 0x20
@@ -160,7 +160,7 @@ def test_secondary_color_follows_tilt_and_pressure(tmp_path):
 
     # heavier pressure -> more secondary colour (Procreate) == shift curve 1 - p in the neutral model
     heavy = [(0.0, 1.0), (1.0, 0.0)]
-    b = Brush(name="压感副色", size_px=40,
+    b = Brush(name="Pressure sub color", size_px=40,
               color=ColorDynamics(fg_bg_pressure=0.4, per_tip=True, pressure_curves={"fg_bg": heavy}))
     v = _variant(CspCodec().write([b], tmp_path / "pr.sut")[0])
     e = decode_effector(v["BrushSubColorEffector"])
@@ -170,20 +170,20 @@ def test_secondary_color_follows_tilt_and_pressure(tmp_path):
 
 
 def test_brush_size_clamped_to_csp_limit(tmp_path):
-    b = Brush(name="巨大", size_px=6000)
+    b = Brush(name="Huge", size_px=6000)
     v = _variant(CspCodec().write([b], tmp_path / "big.sut")[0])
-    assert v["BrushSize"] == 2000 and any("上限" in n for n in b.notes)
+    assert v["BrushSize"] == 2000 and any("limit" in n for n in b.notes)
 
 
 def test_spray_area_and_particle_semantics(tmp_path):
     # Procreate-style "2 tips per dab, no positional jitter" must not become a sparse spray
-    b = Brush(name="双印", size_px=43.4, spacing=0.07, count=2, angle_jitter=1.0)
+    b = Brush(name="Double stamp", size_px=43.4, spacing=0.07, count=2, angle_jitter=1.0)
     v = _variant(CspCodec().write([b], tmp_path / "count.sut")[0])
     assert v["BrushUseSpray"] == 0 and v["BrushSize"] == pytest.approx(43.4)
     assert v["BrushInterval"] == pytest.approx(3.5)
 
     # With scatter, BrushSize is the spray area and the particle size is synced to it
-    b = Brush(name="散布", size_px=20, spacing=0.1, scatter=1.0, count=4)
+    b = Brush(name="Scatter", size_px=20, spacing=0.1, scatter=1.0, count=4)
     out = CspCodec().write([b], tmp_path / "spray.sut")[0]
     v = _variant(out)
     assert v["BrushUseSpray"] == 1 and v["BrushSize"] == pytest.approx(40)
@@ -194,7 +194,7 @@ def test_spray_area_and_particle_semantics(tmp_path):
 
 
 def test_material_ref_roundtrip():
-    refs = [MaterialRef(".:12:69:abc:data:material_0.layer", "笔尖", ".:12:69:abc", 2),
+    refs = [MaterialRef(".:12:69:abc:data:material_0.layer", "tip", ".:12:69:abc", 2),
             MaterialRef(".:Paint019:def:data:material_0.layer", "Paper", ".:Install:Paint019:def", 3)]
     assert decode_material_refs(encode_material_refs(refs)) == refs
     assert decode_material_refs(b"") == [] and decode_material_refs(None) == []
@@ -204,7 +204,7 @@ def test_material_ref_roundtrip():
 # Writing synthetic brushes
 # ---------------------------------------------------------------------------------------------
 def _synthetic() -> Brush:
-    return Brush(name="合成笔刷", size_px=42, hardness=0.4, spacing=0.12, opacity=0.8, flow=0.6, roundness=0.5,
+    return Brush(name="Synthetic brush", size_px=42, hardness=0.4, spacing=0.12, opacity=0.8, flow=0.6, roundness=0.5,
                  angle=30, angle_follow_stroke=True, angle_jitter=0.5, blend_mode="multiply",
                  size_dynamic=Dynamic(pressure=0.8), opacity_dynamic=Dynamic(pressure=0.5, tilt=0.3),
                  scatter=0.5, count=3, taper_start=0.2, taper_end=0.3, stabilization=0.15,
@@ -231,7 +231,7 @@ def test_write_read_synthetic(tmp_path):
     assert info and info.format_id == "csp" and info.brush_count == 1 and info.version == str(S.DEFAULT_WRITE_VERSION)
 
     b = codec.read(out[0])[0]
-    assert b.name == "合成笔刷"
+    assert b.name == "Synthetic brush"
     assert b.size_px == pytest.approx(42) and b.hardness == pytest.approx(0.4) and b.spacing == pytest.approx(0.12)
     assert b.opacity == pytest.approx(0.8) and b.flow == pytest.approx(0.6) and b.roundness == pytest.approx(0.5)
     assert b.angle == pytest.approx(30) and b.angle_follow_stroke and b.angle_jitter == pytest.approx(0.5)
@@ -255,10 +255,10 @@ def test_eraser_and_custom_tip(tmp_path):
     codec = CspCodec()
     tip = Image.new("L", (32, 32), 0)
     tip.paste(255, (8, 8, 24, 24))
-    brushes = [Brush(name="橡皮", is_eraser=True), Brush(name="方块", tips=[tip])]
+    brushes = [Brush(name="Eraser", is_eraser=True), Brush(name="Block", tips=[tip])]
     assert not loses_images(brushes[0]) and loses_images(brushes[1])
     files = codec.write(brushes, tmp_path / "multi.sut")
-    assert [f.name for f in files] == ["橡皮.sut", "方块.sut"]
+    assert [f.name for f in files] == ["Eraser.sut", "Block.sut"]
     er = codec.read(files[0])[0]
     assert er.is_eraser
     sq = codec.read(files[1])[0]
@@ -283,7 +283,7 @@ def test_generated_texture_and_dual(tmp_path):
     tex = Image.fromarray(rng.integers(0, 256, (70, 90), dtype=np.uint8))
     dual = Image.new("L", (40, 20), 0)
     dual.paste(200, (5, 5, 35, 15))
-    b = Brush(name="纹理双重", tips=[dual.copy()], texture=Texture(image=tex, scale=0.5, depth=0.6, mode="subtract"),
+    b = Brush(name="Textured dual", tips=[dual.copy()], texture=Texture(image=tex, scale=0.5, depth=0.6, mode="subtract"),
               dual=DualTip(image=dual, size_px=12, spacing=0.3, mode="multiply"))
     f = CspCodec().write([b], tmp_path / "td.sut")[0]
     r = CspCodec().read(f)[0]
@@ -307,7 +307,7 @@ def test_downgrade_fix(tmp_path):
                       variant_columns={"VariantID"} | {c for c, _t, _d in S.VARIANT_COLUMNS},
                       node_columns={c for c, _ in S.NODE_COLUMNS})
     problem = codec._problem(999, {"BrushFutureParam", "BrushSize"}, set(), target)
-    assert problem and "更新" in problem and "BrushFutureParam" in problem
+    assert problem and "newer" in problem and "BrushFutureParam" in problem
     fix = codec._downgrade_fix(target)
     out = fix.apply(src, tmp_path / "fixed")
     assert len(out) == 1 and out[0].exists()
@@ -361,8 +361,8 @@ def test_export_strategy_b(tmp_path):
     from brush_bridge.core.plugin import app
 
     tip = Image.new("L", (16, 16), 255)
-    res = app("csp").install(_inst(), [_synthetic(), Brush(name="自定义", tips=[tip])], out_dir=tmp_path)
-    assert res.ok and "子工具" in res.message
+    res = app("csp").install(_inst(), [_synthetic(), Brush(name="Custom", tips=[tip])], out_dir=tmp_path)
+    assert res.ok and "sub tool" in res.message
     assert sorted(p.suffix for p in res.files) == [".abr", ".sut", ".sut"]
     assert all(p.exists() for p in res.files)
 
@@ -375,7 +375,7 @@ def test_direct_requires_closed_app(tmp_path, monkeypatch):
     adapter = app("csp")
     monkeypatch.setattr(adapter, "is_running", lambda inst: True)
     res = adapter.install(_inst(todb, running=True), [_synthetic()], direct=True)
-    assert not res.ok and res.needs_app_closed and "关闭" in res.message
+    assert not res.ok and res.needs_app_closed and "Close" in res.message
     assert todb.read_bytes() == b"x"
 
 
@@ -403,7 +403,7 @@ def test_direct_install_into_copy(tmp_path, monkeypatch):
     reach_before, total_before = _reachable(todb)
 
     installed = before[0].load()  # an existing sub tool, re-inserted
-    brushes = [_synthetic(), Brush(name="直装橡皮", is_eraser=True), installed]
+    brushes = [_synthetic(), Brush(name="Direct eraser", is_eraser=True), installed]
     res = adapter.install(inst, brushes, direct=True)
     assert res.ok, res.message
     assert res.backup and Path(res.backup).exists()
@@ -421,13 +421,13 @@ def test_direct_install_into_copy(tmp_path, monkeypatch):
 
     after = adapter.list_brushes(inst)
     new = [r for r in after if r.group.endswith(" / brush-bridge")]
-    assert [r.name for r in new] == ["合成笔刷", "直装橡皮", installed.name]
+    assert [r.name for r in new] == ["Synthetic brush", "Direct eraser", installed.name]
     b = new[0].load()
     assert b.size_px == pytest.approx(42) and b.blend_mode == "multiply"
     assert new[1].load().is_eraser
 
     # Second install appends to the same group
-    res2 = adapter.install(inst, [Brush(name="第二支")], direct=True)
+    res2 = adapter.install(inst, [Brush(name="Second")], direct=True)
     assert res2.ok
     names = [r.name for r in adapter.list_brushes(inst) if r.group.endswith(" / brush-bridge")]
-    assert names[-1] == "第二支" and len(names) == 4
+    assert names[-1] == "Second" and len(names) == 4

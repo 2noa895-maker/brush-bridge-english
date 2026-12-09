@@ -39,7 +39,7 @@ class FileInfo:
 
 class FormatCodec(ABC):
     id: str = ""
-    name: str = ""  # user facing, e.g. "Photoshop 笔刷 (.abr)"
+    name: str = ""  # user facing, e.g. "Photoshop brushes (.abr)"
     extensions: tuple[str, ...] = ()
     can_read: bool = True
     can_write: bool = False

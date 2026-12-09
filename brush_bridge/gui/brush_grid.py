@@ -651,7 +651,7 @@ class BrushGridView(QListView):
 # group tree
 # ---------------------------------------------------------------------------------------------
 ROLE_PATH = Qt.UserRole + 10
-UNGROUPED = "未分组"
+UNGROUPED = "Ungrouped"
 
 
 class GroupTree(QTreeWidget):
@@ -692,19 +692,19 @@ class GroupTree(QTreeWidget):
                 counts[p] += 1
         self.blockSignals(True)
         self.clear()
-        root = QTreeWidgetItem([f"全部笔刷（{len(groups)}）"])
+        root = QTreeWidgetItem([f"All brushes ({len(groups)})"])
         root.setData(0, ROLE_PATH, None)
         self.addTopLevelItem(root)
         items: dict[str, QTreeWidgetItem] = {}
         for p in order:
             parts = split_group(p)
             parent = items.get(GROUP_SEP.join(parts[:-1]), root)
-            it = QTreeWidgetItem(parent, [f"{parts[-1]}（{counts[p]}）"])
+            it = QTreeWidgetItem(parent, [f"{parts[-1]} ({counts[p]})"])
             it.setData(0, ROLE_PATH, p)
             it.setToolTip(0, p)
             items[p] = it
         if ungrouped and order:
-            it = QTreeWidgetItem(root, [f"{UNGROUPED}（{ungrouped}）"])
+            it = QTreeWidgetItem(root, [f"{UNGROUPED} ({ungrouped})"])
             it.setData(0, ROLE_PATH, "")
         root.setExpanded(True)
         if len(order) <= 40:

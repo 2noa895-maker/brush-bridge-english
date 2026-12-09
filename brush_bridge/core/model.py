@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional
 
 from PIL import Image
 
-#: Separator between levels of ``Brush.group`` / ``BrushRef.group`` (e.g. "毛笔 / 水彩").
+#: Separator between levels of ``Brush.group`` / ``BrushRef.group`` (e.g. "Brush / Watercolor").
 GROUP_SEP = " / "
 
 
@@ -208,9 +208,9 @@ class Brush:
     def warn_extras(self, app: str, *, edge: bool = False, color_shift: bool = False) -> None:
         """Note effects that the target ``app`` cannot store."""
         if self.edge.is_active() and not edge:
-            self.warn(f"{app} 没有“边缘加深/湿边/灼边”效果，已忽略。")
+            self.warn(f"{app} has no edge darkening / wet edge / burnt edge effect; ignored.")
         if self.color.has_shift() and not color_shift:
-            self.warn(f"{app} 不支持颜色随压力/倾斜变化（色相/饱和度/亮度/辅助颜色），已忽略。")
+            self.warn(f"{app} can't change color with pressure/tilt (hue/saturation/brightness/secondary color); ignored.")
 
     def main_tip(self) -> Image.Image:
         """First tip, or a rendered computed round tip."""

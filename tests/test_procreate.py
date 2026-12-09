@@ -35,7 +35,7 @@ def _grain(w=300, h=200):
     return Image.fromarray((rng.random((h, w)) * 255).astype(np.uint8), "L")
 
 
-def _brush(name="水彩测试", **kw):
+def _brush(name="Watercolor test", **kw):
     b = Brush(
         name=name, tips=[_tip()], size_px=120, min_size_px=10, max_size_px=300, spacing=0.15,
         angle=30, roundness=0.7, angle_follow_stroke=True, angle_jitter=0.25, scatter=0.8,
@@ -44,7 +44,7 @@ def _brush(name="水彩测试", **kw):
         opacity_dynamic=Dynamic(pressure=0.6, jitter=0.15), flow_dynamic=Dynamic(pressure=0.4),
         opacity=0.85, flow=0.6, blend_mode="multiply", stabilization=0.3, taper_start=0.2,
         taper_end=0.4,
-        texture=Texture(image=_grain(), name="纸纹", scale=0.5, depth=0.7, invert=True,
+        texture=Texture(image=_grain(), name="Paper grain", scale=0.5, depth=0.7, invert=True,
                         mode="multiply", brightness=0.1, contrast=-0.2, per_tip=True,
                         depth_dynamic=Dynamic(jitter=0.3)),
         color=ColorDynamics(fg_bg_jitter=0.2, hue_jitter=0.1, saturation_jitter=0.3,
@@ -92,7 +92,7 @@ def _value_class(pl: dict, v):
 # archive coder
 # ---------------------------------------------------------------------------------------------
 def test_archive_roundtrip_template():
-    params = pc.template_params("模板")
+    params = pc.template_params("Template")
     data = pc.archive(params)
     back, chains = pc.unarchive(data)
     assert back["$class"] == "SilicaBrush"
@@ -231,30 +231,30 @@ def test_computed_tip_and_minimal_brush(tmp_path):
 
 
 def test_brushset_roundtrip_order_and_name(tmp_path):
-    brushes = [_brush("一号"), _brush("二号", texture=None, wet=WetMix()),
-               Brush(name="三号", size_px=8, blend_mode="screen")]
-    out = codec("procreate").write(brushes, tmp_path / "set.brushset", set_name="我的笔刷集")[0]
+    brushes = [_brush("No. 1"), _brush("No. 2", texture=None, wet=WetMix()),
+               Brush(name="No. 3", size_px=8, blend_mode="screen")]
+    out = codec("procreate").write(brushes, tmp_path / "set.brushset", set_name="My brush set")[0]
     with zipfile.ZipFile(out) as zf:
         meta = plistlib.loads(zf.read("brushset.plist"))
         names = zf.namelist()
-    assert meta["name"] == "我的笔刷集"
+    assert meta["name"] == "My brush set"
     assert len(meta["brushes"]) == 3
     for uid in meta["brushes"]:
         assert f"{uid}/Brush.archive" in names and f"{uid}/Shape.png" in names
     info = sniff(out)
     assert info.format_id == "procreate" and info.brush_count == 3
-    assert info.details["笔刷集名称"] == "我的笔刷集"
+    assert info.details["Brush set name"] == "My brush set"
 
     back = codec("procreate").read(out)
-    assert [b.name for b in back] == ["一号", "二号", "三号"]
-    assert all(b.group == "我的笔刷集" for b in back)
+    assert [b.name for b in back] == ["No. 1", "No. 2", "No. 3"]
+    assert all(b.group == "My brush set" for b in back)
     for a, b in zip(brushes, back):
         _compare(a, b)
 
     refs = codec("procreate").list_refs(out)
-    assert [r.name for r in refs] == ["一号", "二号", "三号"]
+    assert [r.name for r in refs] == ["No. 1", "No. 2", "No. 3"]
     assert refs[0].detail  # has grain
-    assert refs[1].load().name == "二号"
+    assert refs[1].load().name == "No. 2"
     assert refs[2].thumbnail() is not None
 
 
@@ -272,10 +272,10 @@ def test_native_rewrite_is_lossless_and_rename(tmp_path):
         assert sorted(z1.namelist()) == sorted(z2.namelist())
         for n in z1.namelist():
             assert z1.read(n) == z2.read(n), n
-    b.name = "改名"
+    b.name = "Renamed"
     third = codec("procreate").write([b], tmp_path / "c.brush")[0]
     c = codec("procreate").read(third)[0]
-    assert c.name == "改名"
+    assert c.name == "Renamed"
     assert c.size_px == pytest.approx(b.size_px)
 
 
@@ -301,7 +301,7 @@ def test_shape_and_grain_image_rules():
 
 
 def test_effects_mapping_roundtrip():
-    p = pc.template_params("效果")
+    p = pc.template_params("Effects")
     p.update({"burntEdgesAmount": 0.3, "wetEdgesAmount": 0.1, "dynamicsPressureSaturation": 0.2,
               "dynamicsPressureBrightness": -0.1, "dynamicsPressureHue": 0.25, "dynamicsTiltSaturation": 0.4,
               "dynamicsTiltBleed": 0.3, "dynamicsPressureSize": 0.9})
@@ -320,7 +320,7 @@ def test_effects_mapping_roundtrip():
 
 
 def test_secondary_color_and_heavy_pressure_hue():
-    p = pc.template_params("双色")
+    p = pc.template_params("Two tone")
     p.update({"dynamicsTiltSecondaryColor": 1.0, "dynamicsPressureHue": 0.05,
               "dynamicsPressureSecondaryColor": 0.0})
     b = pc.params_to_brush(p, shape=None, grain=None, thumb=None)
@@ -328,7 +328,7 @@ def test_secondary_color_and_heavy_pressure_hue():
     assert b.color.fg_bg_tilt == pytest.approx(1.0) and b.color.fg_bg_pressure == 0
     assert b.color.hue_pressure == pytest.approx(0.1)
     assert b.color.pressure_curves["hue"] == [(0.0, 1.0), (1.0, 0.0)]
-    assert any("辅助颜色" in n for n in b.notes)
+    assert any("secondary color" in n for n in b.notes)
     q = pc.brush_to_params(b, has_grain=False)
     assert q["dynamicsTiltSecondaryColor"] == pytest.approx(1.0)
     assert q["dynamicsPressureHue"] == pytest.approx(0.05)
@@ -336,9 +336,9 @@ def test_secondary_color_and_heavy_pressure_hue():
 
 
 def test_combined_brush_becomes_dual_tip(tmp_path):
-    main = pc.template_params("组合")
+    main = pc.template_params("Combined")
     main["dualBlendMode"] = 6  # difference
-    sub = pc.template_params("副笔刷")
+    sub = pc.template_params("Sub brush")
     sub["bundledShapePath"] = None
     p = tmp_path / "combo.brushset"
     with zipfile.ZipFile(p, "w") as zf:
@@ -349,7 +349,7 @@ def test_combined_brush_becomes_dual_tip(tmp_path):
         buf = __import__("io").BytesIO()
         _tip(64, 64).save(buf, "PNG")
         zf.writestr("A/Sub01/Shape.png", buf.getvalue())
-        zf.writestr("Brushset.plist", plistlib.dumps({"name": "组合集", "brushes": ["A"]}))
+        zf.writestr("Brushset.plist", plistlib.dumps({"name": "Combined set", "brushes": ["A"]}))
     brushes = codec("procreate").read(p)
     assert len(brushes) == 1  # Sub01 / Reset are parts of the brush, not extra brushes
     b = brushes[0]
@@ -368,10 +368,10 @@ def test_builtin_asset_approximations():
     leaf = builtin_shape("Simple-Leaf.png")
     assert leaf is not None and leaf.mode == "L" and 0 < np.asarray(leaf).mean() < 255
     assert builtin_shape("Totally-Unknown.png") is None
-    p = pc.template_params("内置")
+    p = pc.template_params("Built-in")
     p["bundledShapePath"] = "Brush-Preset-Flat-Brush2.jpg"
     b = pc.params_to_brush(p, shape=None, grain=None, thumb=None)
-    assert len(b.tips) == 1 and any("近似图像" in n for n in b.notes)
+    assert len(b.tips) == 1 and any("generated image" in n for n in b.notes)
 
 
 def test_user_library_supplies_builtin_images(tmp_path, monkeypatch):
@@ -384,13 +384,13 @@ def test_user_library_supplies_builtin_images(tmp_path, monkeypatch):
     leaf.save(lib / "Simple-Leaf.png")
     Image.new("L", (32, 32), 77).save(lib / "Acrylic-Mix.jpg")
     monkeypatch.setenv(procreate_builtin.LIBRARY_ENV, str(tmp_path / "lib"))
-    p = pc.template_params("素材库")
+    p = pc.template_params("Library")
     p["bundledShapePath"] = "Simple-Leaf.png"
     p["bundledGrainPath"] = "Acrylic-Mix.jpg"
     b = pc.params_to_brush(p, shape=None, grain=None, thumb=None)
     assert b.tips[0].size == (64, 64) and np.asarray(b.tips[0])[30, 30] == 255
     assert b.texture is not None and abs(float(np.asarray(b.texture.image).mean()) - 77) < 3
-    assert not any("内置" in n for n in b.notes)
+    assert not any("built-in" in n for n in b.notes)
     assert procreate_builtin.library_has("Acrylic-Mix") and not procreate_builtin.library_has("Nope.jpg")
 
 
@@ -413,7 +413,7 @@ def test_sniff_rejects_other_zip(tmp_path):
 
 
 def test_bundled_assets_reported(tmp_path):
-    params = pc.template_params("内置形状")
+    params = pc.template_params("Built-in shape")
     params["bundledShapePath"] = "Some-Builtin-Shape.png"
     params["bundledGrainPath"] = "Some-Builtin-Grain.png"
     p = tmp_path / "bundled.brush"
@@ -430,7 +430,7 @@ def test_bundled_assets_reported(tmp_path):
     out = codec("procreate").write([b], tmp_path / "out.brush")[0]
     with zipfile.ZipFile(out) as zf:
         assert "Shape.png" in zf.namelist() or "Brush.archive" in zf.namelist()
-    assert codec("procreate").read(out)[0].name == "内置形状"
+    assert codec("procreate").read(out)[0].name == "Built-in shape"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -489,10 +489,10 @@ def test_real_samples_lossless_rewrite(samples, tmp_path):
 
 def test_real_samples_rename(samples, tmp_path):
     b = codec("procreate").read(samples[0])[0]
-    b.name = "重命名后的笔刷"
+    b.name = "Renamed brush"
     out = codec("procreate").write([b], tmp_path / "renamed.brush")[0]
     c = codec("procreate").read(out)[0]
-    assert c.name == "重命名后的笔刷"
+    assert c.name == "Renamed brush"
     assert c.spacing == pytest.approx(b.spacing)
 
 
@@ -511,7 +511,7 @@ def test_real_samples_synthesized_rewrite(samples, tmp_path):
 def test_synthesized_archive_matches_real_structure(samples):
     """Our template archive must look like Procreate's: same archiver header, root class
     hierarchy, a superset of the keys of every modern real brush and the same value classes."""
-    synth = _raw_archive(pc.archive(pc.template_params("结构")))
+    synth = _raw_archive(pc.archive(pc.template_params("Structure")))
     sroot = _raw_root(synth)
     checked = 0
     for p in samples:
@@ -574,8 +574,8 @@ def test_adapter_detect(adapter):
     insts = a.detect()
     assert len(insts) == 1
     inst = insts[0]
-    assert inst.app_id == "procreate" and inst.version == "无法在电脑上检测"
-    assert inst.data_dir == home / "Desktop" / "brush-bridge 导出"
+    assert inst.app_id == "procreate" and inst.version == "N/A (iPad)"
+    assert inst.data_dir == home / "Desktop" / "brush-bridge export"
     assert not inst.data_dir.exists()  # detect must not create anything
     assert a.desktop is False and "abr" in a.import_formats and a.native_format == "procreate"
     assert a.is_running(inst) is False
@@ -589,36 +589,36 @@ def test_adapter_detect_prefers_icloud(adapter, monkeypatch, tmp_path):
     icloud.mkdir()
     monkeypatch.setattr(ap, "icloud_drive_dir", lambda: icloud)
     inst = a.detect()[0]
-    assert inst.data_dir == icloud / "brush-bridge 导出"
+    assert inst.data_dir == icloud / "brush-bridge export"
 
 
 def test_adapter_install_and_list(adapter):
     a, home = adapter
     inst = a.detect()[0]
-    res = a.install(inst, [_brush("甲"), Brush(name="乙", size_px=20)], set_name="测试集")
+    res = a.install(inst, [_brush("Alpha"), Brush(name="Beta", size_px=20)], set_name="Test set")
     assert res.ok, res.message
     assert len(res.files) == 1 and res.files[0].suffix == ".brushset"
     assert res.files[0].parent == inst.data_dir and res.files[0].exists()
     assert "Procreate" in res.message and "iPad" in res.message
-    assert [b.name for b in codec("procreate").read(res.files[0])] == ["甲", "乙"]
+    assert [b.name for b in codec("procreate").read(res.files[0])] == ["Alpha", "Beta"]
     # second install does not overwrite
-    res2 = a.install(inst, [Brush(name="丙")], set_name="测试集")
+    res2 = a.install(inst, [Brush(name="Gamma")], set_name="Test set")
     assert res2.ok and res2.files[0] != res.files[0]
 
     # list_brushes finds files on the desktop export folder and inside "brush" folders
     deep = home / "Downloads" / "art" / "My Brushes" / "inner"
     deep.mkdir(parents=True)
-    codec("procreate").write([Brush(name="深层")], deep / "deep.brush")
+    codec("procreate").write([Brush(name="Deep")], deep / "deep.brush")
     too_deep = home / "Documents" / "a" / "b" / "c"
     too_deep.mkdir(parents=True)
-    codec("procreate").write([Brush(name="太深")], too_deep / "hidden.brush")
+    codec("procreate").write([Brush(name="Too deep")], too_deep / "hidden.brush")
     refs = a.list_brushes(inst)
     names = {r.name for r in refs}
-    assert {"甲", "乙", "丙", "深层"} <= names
-    assert "太深" not in names
-    r = next(r for r in refs if r.name == "甲")
-    assert r.group == "测试集.brushset" and "::" in r.key
-    assert r.load().name == "甲"
+    assert {"Alpha", "Beta", "Gamma", "Deep"} <= names
+    assert "Too deep" not in names
+    r = next(r for r in refs if r.name == "Alpha")
+    assert r.group == "Test set.brushset" and "::" in r.key
+    assert r.load().name == "Alpha"
 
 
 def test_adapter_install_empty_and_files(adapter, tmp_path):

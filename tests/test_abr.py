@@ -19,13 +19,13 @@ def _tip(w=64, h=48):
     return im
 
 
-def _brush(name="测试笔刷"):
+def _brush(name="Test brush"):
     tex = Image.fromarray((np.random.default_rng(1).random((40, 50)) * 255).astype(np.uint8), "L")
     return Brush(
         name=name, tips=[_tip()], size_px=80, spacing=0.12, angle=30, roundness=0.8,
         size_dynamic=Dynamic(pressure=0.75, jitter=0.1), opacity_dynamic=Dynamic(pressure=0.5),
         scatter=1.5, count=3, opacity=0.9, flow=0.7, blend_mode="multiply",
-        texture=Texture(image=tex, name="纸纹", scale=0.6, depth=0.4, invert=True, mode="subtract"),
+        texture=Texture(image=tex, name="Paper grain", scale=0.6, depth=0.4, invert=True, mode="subtract"),
         dual=DualTip(image=_tip(30, 30), size_px=40, spacing=0.3, scatter=0.2, count=2, mode="darken"),
     )
 
@@ -45,7 +45,7 @@ def test_write_read_roundtrip(tmp_path):
     info = sniff(out)
     assert info.format_id == "abr" and info.version == "6.2" and not info.problems
     r = c.read(out)
-    assert [x.name for x in r] == ["测试笔刷", "computed"]
+    assert [x.name for x in r] == ["Test brush", "computed"]
     x = r[0]
     assert np.array_equal(np.asarray(x.tips[0]), np.asarray(b.tips[0]))
     assert x.size_px == 80 and abs(x.spacing - 0.12) < 1e-9 and x.angle == 30 and abs(x.roundness - 0.8) < 1e-9
@@ -63,7 +63,7 @@ def test_write_read_roundtrip(tmp_path):
 def test_native_passthrough_is_lossless(tmp_path):
     c = codec("abr")
     a = tmp_path / "a.abr"
-    c.write([_brush("一"), _brush("二")], a, prefer_native=False)
+    c.write([_brush("One"), _brush("Two")], a, prefer_native=False)
     second = tmp_path / "b.abr"
     c.write(c.read(a)[::-1], second)  # re-export uses the raw bytes
     pa, pb = abr.parse(a), abr.parse(second)
@@ -84,7 +84,7 @@ def test_v10_detection_and_fix(tmp_path):
     assert codec("abr").compatibility(info, "csp", "5.1.2")
     files = info.fixes[0].apply(src, tmp_path / "out")
     assert sniff(files[0]).version == "6.2"
-    assert [b.name for b in codec("abr").read(files[0])] == ["测试笔刷"]
+    assert [b.name for b in codec("abr").read(files[0])] == ["Test brush"]
 
 
 def test_legacy_v2_sampled(tmp_path):
@@ -114,3 +114,22 @@ def test_local_photoshop_library(tmp_path):
     assert b.name
     out = abr.convert_to_v62(PSP, tmp_path / "subset.abr", [0, 1])
     assert sniff(out).version == "6.2" and len(codec("abr").read(out)) == 2
+
+
+def test_pattern_entry_has_all_channel_slots():
+    """Photoshop reports the file as damaged unless max_channels + 2 slots are present."""
+    import io
+
+    patterns = pytest.importorskip("psd_tools.psd.patterns")
+    entry = abr._pattern_entry(Image.new("L", (64, 32), 128), "00000000-0000-0000-0000-000000000000", "grain")
+    parsed = patterns.Patterns.read(io.BytesIO(abr._join_entries([entry])))
+    assert len(parsed) == 1
+    assert len(parsed[0].data.channels) == 26
+
+
+def test_unicode_string_length_counts_utf16_units():
+    w = abr._Writer()
+    w.ustr("ink \U0001F58C")
+    r = abr._Reader(w.getvalue())
+    assert r.ustr() == "ink \U0001F58C"
+    assert r.p == len(w.getvalue())

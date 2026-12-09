@@ -197,9 +197,9 @@ class _Writer:
         self.raw(kb)
 
     def ustr(self, s: str):
-        s = s + "\x00"
-        self.u32(len(s))
-        self.raw(s.encode("utf-16-be"))
+        data = (s + "\x00").encode("utf-16-be")
+        self.u32(len(data) // 2)  # UTF-16 code units, not code points (emoji take two)
+        self.raw(data)
 
     def pstr(self, s: str):
         b = s.encode("latin1")
@@ -721,9 +721,9 @@ def preset_to_brush(af: AbrFile, idx: int) -> Brush:
         if img is not None:
             br.tips = [img]
         else:
-            br.warn("笔尖图像缺失（引用的样本不在此文件中），已用圆形笔尖代替。")
+            br.warn("Tip image missing (the referenced sample isn't in this file); used a round tip instead.")
     elif tip_d.cls not in ("computedBrush", "sampledBrush", ""):
-        br.warn(f"特殊笔尖类型「{tip_d.cls}」（如侵蚀/喷枪笔尖）只能近似转换。")
+        br.warn(f"Special tip type '{tip_d.cls}' (such as erodible/airbrush tips) can only be approximated.")
 
     if p.get("useTipDynamics", False):
         br.size_dynamic = _dyn(p.sub("szVr"), p.num("minimumDiameter", 0) / 100)
@@ -777,7 +777,7 @@ def preset_to_brush(af: AbrFile, idx: int) -> Brush:
                 depth_dynamic=_dyn(p.sub("textureDepthDynamics"), p.num("minimumDepth") / 100),
             )
         else:
-            br.warn("纹理图案缺失（引用的图案不在此文件中），已忽略纹理。")
+            br.warn("Texture pattern missing (the referenced pattern isn't in this file); texture ignored.")
 
     dual = p.sub("dualBrush")
     if dual.get("useDualBrush", False):
@@ -792,11 +792,11 @@ def preset_to_brush(af: AbrFile, idx: int) -> Brush:
                           mode=_BLEND_TO.get(dual.enum("BlnM"), "multiply"), name=str(dtip.get("Nm  ", "")))
 
     if p.get("Wtdg", False):
-        br.warn("「湿边」效果在其他软件中可能无法还原。")
+        br.warn("The 'Wet Edges' effect may not be reproducible in other apps.")
     if p.get("Nose", False):
-        br.warn("「杂色」效果在其他软件中可能无法还原。")
+        br.warn("The 'Noise' effect may not be reproducible in other apps.")
     if p.get("brushGroup", Desc()).get("useBrushGroup", False) if isinstance(p.get("brushGroup"), Desc) else False:
-        br.warn("「画笔笔势/笔刷组」设置无法转换。")
+        br.warn("'Brush Pose / bristle brush' settings can't be converted.")
 
     sample_ids = [x for x in (sid, dual.sub("Brsh").get("sampledData") if dual.get("useDualBrush") else None) if x]
     pattern_ids = [str(p.sub("Txtr").get("Idnt"))] if p.get("useTexture") and p.sub("Txtr").get("Idnt") else []
@@ -988,7 +988,8 @@ def _pattern_entry(img: Image.Image, uid: str, name: str) -> bytes:
         vm.i32(v)
     vm.u32(24)
     vm.raw(encode_channel(img))
-    vm.raw(b"\0" * 8)
+    # Photoshop expects 24 + 2 channel slots; each unwritten one is a zero u32.
+    vm.raw(b"\0" * 4 * 25)
     vmb = vm.getvalue()
     w.u32(3)
     w.u32(len(vmb))
@@ -1028,7 +1029,7 @@ def write_abr(brushes: list[Brush], out_path: Path, *, prefer_native: bool = Tru
             sid = str(_uuid.uuid4())
             samples[sid] = _sample_entry(br.tips[0], sid)
             if len(br.tips) > 1:
-                br.warn("Photoshop 笔刷只支持单个笔尖图像，已使用第一张。")
+                br.warn("Photoshop brushes support only one tip image; used the first one.")
         if br.dual is not None:
             did = str(_uuid.uuid4())
             samples[did] = _sample_entry(br.dual.image, did)
@@ -1147,7 +1148,7 @@ def _thumb(af_path: Path, idx: int):
 @register_codec
 class AbrCodec(FormatCodec):
     id = "abr"
-    name = "Photoshop 笔刷 (.abr)"
+    name = "Photoshop brushes (.abr)"
     extensions = (".abr", ".psp")
     can_read = True
     can_write = True
@@ -1173,15 +1174,15 @@ class AbrCodec(FormatCodec):
         else:
             return None
         info = FileInfo(path=path, format_id=self.id, format_name=self.name, version=vs, brush_count=count)
-        info.details["文件版本"] = f"ABR v{vs}"
+        info.details["File version"] = f"ABR v{vs}"
         if path.suffix.lower() == ".psp":
-            info.details["说明"] = "Photoshop 预设库（Brushes.psp）"
+            info.details["Note"] = "Photoshop preset library (Brushes.psp)"
         if ver >= 7:
             info.problems.append(
-                f"这是新版 Photoshop 的 ABR v{vs} 格式，Clip Studio Paint、Krita、GIMP 等软件以及旧版 Photoshop 可能无法导入。")
+                f"This is the newer Photoshop ABR v{vs} format. Clip Studio Paint, Krita, GIMP and older Photoshop versions may not be able to import it.")
             info.fixes.append(Fix(
-                title="转换为通用的 v6.2 格式",
-                description="无损重写为 Photoshop CS6 及以后、Clip Studio Paint 等都能识别的 ABR v6.2。",
+                title="Convert to the widely supported v6.2 format",
+                description="Losslessly rewrite as ABR v6.2, which Photoshop CS6 and later, Clip Studio Paint and others recognize.",
                 apply=lambda src, out_dir: [convert_to_v62(src, Path(out_dir) / (Path(src).stem + "_v6.abr"))],
             ))
         return info
@@ -1201,8 +1202,8 @@ class AbrCodec(FormatCodec):
                 refs.append(BrushRef(
                     name=name, key=str(i), group=af.groups[i] if i < len(af.groups) else "",
                     loader=(lambda i=i: self.read_one(path, i)), thumbnail=_thumb(path, i),
-                    detail=f"{int(size)} px" + ("，含纹理" if p.get("useTexture") else "") +
-                           ("，双重画笔" if p.sub("dualBrush").get("useDualBrush") else "")))
+                    detail=f"{int(size)} px" + (", textured" if p.get("useTexture") else "") +
+                           (", dual brush" if p.sub("dualBrush").get("useDualBrush") else "")))
             return refs
         finally:
             af.close()
@@ -1234,14 +1235,14 @@ class AbrCodec(FormatCodec):
         except ValueError:
             return None
         if major >= 7 and app_id in ("csp", "krita", "sai2"):
-            return f"ABR v{info.version} 是 Photoshop CC 2018 之后的新格式，该软件只认 v6 及更早的格式。"
+            return f"ABR v{info.version} is a newer format introduced after Photoshop CC 2018; this app only reads v6 and earlier."
         if app_id == "photoshop":
             try:
                 ps_major = int(app_version.split(".")[0])
             except ValueError:
                 return None
             if major >= 7 and 0 < ps_major < 19:
-                return "该笔刷是 Photoshop CC 2018 及以后的格式（ABR v10），旧版 Photoshop 无法读取。"
+                return "This brush uses the Photoshop CC 2018+ format (ABR v10), which older Photoshop versions can't read."
             if major >= 6 and 0 < ps_major < 7:
-                return "该笔刷需要 Photoshop 7.0 或更高版本。"
+                return "This brush needs Photoshop 7.0 or later."
         return None

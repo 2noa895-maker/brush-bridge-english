@@ -31,7 +31,7 @@ All integers are big-endian u32.
   * v1 has no magic and no spacing. GIMP assumes 25 % spacing, and the name runs to `header_size`.
   * v3 is CinePaint: like v2 but `bytes = 18`, with 16-bit float gray stored as the upper half of an
     IEEE float32. GIMP reads it; Krita does not. Sniffing reports it, and the fix
-    "转换为标准 GBR v2" re-encodes it to 8-bit v2.
+    "Convert to standard GBR v2" re-encodes it to 8-bit v2.
 * GIMP limits brushes to 10000 px per side. Names are read as UTF-8, max 256 bytes in our writer.
 * We always write **v2** with 8-bit gray (`bytes=1`). GIMP 2.x, GIMP 3.x, Krita, MyPaint and others
   read it.
@@ -73,7 +73,7 @@ GIMP-VBR            GIMP-VBR
   * Other shapes are rasterized and warned.
 * Writing: on request (`prefer_vbr` or a `.vbr` target), a tip-less brush is written as VBR 1.5.
 * VBR 1.5 needs GIMP ≥ 2.4, and `compatibility()` says so. Krita can't import `.vbr`; there is a
-  "转换为 GBR" fix.
+  "Convert to GBR" fix.
 
 ## Version notes
 

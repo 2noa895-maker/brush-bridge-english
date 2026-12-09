@@ -90,7 +90,7 @@ file against the **installed** CSP at runtime: it copies the factory todb and re
 * its `Version` is higher than the installed one, or
 * it has columns the installed CSP doesn't know.
 
-The offered fix ("转换为旧版 CSP 可读取的格式") does three things:
+The offered fix ("Convert to a format older CSP can read") does three things:
 
 1. Rebuilds `Variant` and `Node` without the unknown columns.
 2. Clamps `Manager.Version` and `NodeInstalledVersion`.
@@ -297,7 +297,7 @@ Factory brushes use only 0, 2, 27 and 31. Value 31 is probably "compare density"
 With `BrushUseSpray=1`, `BrushSize` is the **spray area** and `BrushSpraySize` is the **particle
 (tip) size**: px, or % of `BrushSize` when `BrushSpraySizeSyncBrushSize=1`. `BrushSprayDensity` is
 the number of particles per dab and `BrushInterval` stays a % of `BrushSize` (the area). Factory
-examples: 噴霧 100 px / 12.8 px, 濕潤水彩 30 px / 120 %.
+examples: spray 100 px / 12.8 px, wet watercolor 30 px / 120 %.
 
 brush-bridge maps this with `spray_layout()`:
 
@@ -330,7 +330,7 @@ brush-bridge writes one file per brush. Each file contains:
 * The embedded materials and an empty UnicornData table.
 
 **Import:** in CSP, select the target tool, then drag the file onto the **Sub Tool** palette. If you
-drop it onto the *Tool* palette, CSP shows "此文件无法添加到工具组面板".
+drop it onto the *Tool* palette, CSP refuses it with a message that the file cannot be added to the tool group palette.
 
 ## Direct install (experimental, `install(..., direct=True)`)
 

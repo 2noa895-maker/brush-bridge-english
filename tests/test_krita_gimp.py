@@ -45,12 +45,12 @@ def _grain(w=128, h=96):
     return Image.fromarray((rng.random((h, w)) * 255).astype(np.uint8), "L")
 
 
-def _rich_brush(name="水彩 测试"):
+def _rich_brush(name="Watercolor test"):
     return Brush(
         name=name, tips=[_tip()], size_px=120, spacing=0.15, angle=30, roundness=1.0,
         size_dynamic=Dynamic(pressure=0.7), opacity_dynamic=Dynamic(pressure=0.5),
         opacity=0.8, flow=0.6, angle_jitter=0.25, scatter=1.5, blend_mode="multiply",
-        texture=Texture(image=_grain(), name="纸纹", scale=0.5, depth=0.7, invert=True, mode="subtract"),
+        texture=Texture(image=_grain(), name="Paper grain", scale=0.5, depth=0.7, invert=True, mode="subtract"),
         dual=DualTip(image=_tip(40, 40), size_px=25, mode="darken"),
         color=ColorDynamics(hue_jitter=0.1),
     )
@@ -141,12 +141,12 @@ def test_v1_without_gbr_extension_is_not_claimed(tmp_path):
 
 def test_gih_round_trip_and_header():
     tips = [_tip(30, 20), _tip(20, 30), _tip(25, 25)]
-    data = gp.encode_gih(tips, "管道", spacing=40, selection="random")
+    data = gp.encode_gih(tips, "Pipe", spacing=40, selection="random")
     lines = data.split(b"\n", 2)
-    assert lines[0].decode("utf-8") == "管道"
+    assert lines[0].decode("utf-8") == "Pipe"
     assert lines[1].startswith(b"3 ") and b"ncells:3" in lines[1] and b"sel0:random" in lines[1]
     name, params, cells = gp.parse_gih(data)
-    assert name == "管道" and params["sel0"] == "random" and len(cells) == 3
+    assert name == "Pipe" and params["sel0"] == "random" and len(cells) == 3
     for c, t in zip(cells, tips):
         assert c.spacing == 40 and _mask_diff(c.mask, t) == 0
 
@@ -189,7 +189,7 @@ def test_gimp_codec_round_trips(tmp_path):
     info = sniff(out[0])
     assert info.version == "VBR 1.5" and not r.tips
     assert (r.size_px, r.hardness, r.roundness, r.angle) == (40, 0.5, 0.5, 30)
-    assert any(f.title == "转换为 GBR" for f in info.fixes)
+    assert any(f.title == "Convert to GBR" for f in info.fixes)
     assert "Krita" in g.compatibility(info, "krita", "5.2")
 
     out = g.write([single, multi, computed], tmp_path / "set" / "x.gbr")
@@ -248,7 +248,7 @@ def test_krita_reads_reference_bundles(krita_samples):
     k = codec("krita")
     p = _need(krita_samples, "Krita_4_Default_Resources.bundle")
     info = sniff(p)
-    assert info.version == "Krita 4 资源包" and info.brush_count == 117
+    assert info.version == "Krita 4 resource bundle" and info.brush_count == 117
     brushes = k.read(p)
     assert len(brushes) == 117 and all(b.name for b in brushes)
     assert sum(1 for b in brushes if b.tips) > 30
@@ -272,7 +272,7 @@ def _bundle_presets(path):
 
 def test_krita_bundle_structure(tmp_path):
     out = codec("krita").write([_rich_brush(), Brush("Round soft", size_px=33, hardness=0.4)],
-                               tmp_path / "out.bundle", title="测试包")
+                               tmp_path / "out.bundle", title="Test bundle")
     path = out[0]
     with zipfile.ZipFile(path) as z:
         infos = z.infolist()
@@ -292,14 +292,14 @@ def test_krita_bundle_structure(tmp_path):
         payload = {n for n in names if "/" in n and not n.startswith("META-INF/")}
         assert payload == set(entries) - {"/"}
         meta = z.read("meta.xml").decode("utf-8")
-        assert re.search(r"<meta:meta\b", meta) and "测试包" in meta
+        assert re.search(r"<meta:meta\b", meta) and "Test bundle" in meta
         assert all(n.isascii() for n in names)
         Image.open(io.BytesIO(z.read("preview.png"))).verify()
     presets = _bundle_presets(path)
     assert len(presets) == 2
     for p in presets.values():
         assert p.version == "2.2" and p.paintop == "paintbrush"
-    assert {p.name for p in presets.values()} == {"水彩 测试", "Round soft"}
+    assert {p.name for p in presets.values()} == {"Watercolor test", "Round soft"}
 
 
 def test_krita_png_tip_uses_krita_convention(tmp_path):
@@ -374,7 +374,7 @@ def test_standalone_kpp_embeds_resources(tmp_path):
     for r in p.resources:
         assert hashlib.md5(r.data).hexdigest() == r.md5
     b = k.read(out[0])[0]
-    assert b.name == "水彩 测试" and len(b.tips) == 1 and b.texture is not None
+    assert b.name == "Watercolor test" and len(b.tips) == 1 and b.texture is not None
     assert sniff(out[0]).problems  # Krita 4 cannot import it
     out = k.write([Brush("Plain", size_px=20)], tmp_path / "plain.kpp")
     assert kr.parse_kpp(out[0].read_bytes()).version == "2.2"  # nothing to embed -> Krita 4 compatible
@@ -435,8 +435,8 @@ def test_krita_detect_and_install(tmp_path, monkeypatch):
     assert inst.data_dir == tmp_path / "res"
 
     monkeypatch.setattr(type(app("krita")), "is_running", lambda self, i: False)
-    res = app("krita").install(inst, [_rich_brush(), Brush("Round", size_px=30)], title="我的笔刷")
-    assert res.ok and len(res.files) == 1 and "重新启动" not in res.message and "启动 Krita" in res.message
+    res = app("krita").install(inst, [_rich_brush(), Brush("Round", size_px=30)], title="My brushes")
+    assert res.ok and len(res.files) == 1 and "restart" not in res.message and "start Krita" in res.message
     installed = res.files[0]
     assert installed.parent == tmp_path / "res" / "bundles" and installed.suffix == ".bundle"
     assert len(codec("krita").read(installed)) == 2
@@ -446,7 +446,7 @@ def test_krita_detect_and_install(tmp_path, monkeypatch):
     abr = tmp_path / "x.abr"
     abr.write_bytes(b"\0\x02")
     res = app("krita").install_files(inst, [kpp, abr, tmp_path / "ignored.txt"])
-    assert res.ok and "正在运行" in res.message
+    assert res.ok and "is running" in res.message
     assert (tmp_path / "res" / "paintoppresets" / "loose.kpp").exists()
     assert (tmp_path / "res" / "bundles" / "x.abr").exists()
     inst.extra["major"] = 4
@@ -455,7 +455,7 @@ def test_krita_detect_and_install(tmp_path, monkeypatch):
     assert not app("krita").install_files(inst, [tmp_path / "ignored.txt"]).ok
 
     refs = app("krita").list_brushes(inst)  # no resourcecache.sqlite -> file scan
-    assert {r.name for r in refs} >= {"水彩 测试", "Round", "Loose"}
+    assert {r.name for r in refs} >= {"Watercolor test", "Round", "Loose"}
     assert refs[0].load().name
 
 
@@ -516,7 +516,7 @@ def test_gimp_detect_and_install(tmp_path, monkeypatch):
     res = app("gimp").install(inst, [Brush("One", tips=[_tip()], size_px=60),
                                      Brush("Two", tips=[_tip(), _tip(40, 40)], size_px=60),
                                      Brush("One", size_px=20)])
-    assert res.ok and "刷新" in res.message
+    assert res.ok and "Refresh" in res.message
     names = sorted(p.name for p in res.files)
     assert names == ["One (2).gbr", "One.gbr", "Two.gih"] or len(set(names)) == 3
     assert all(p.parent == inst.data_dir for p in res.files)

@@ -113,8 +113,8 @@ Each curve option `<X>` is written as these params (`Size`, `Opacity`, `Flow`, `
     which Krita 4 cannot read.
   * They can also contain kpp `5.0` presets.
   * They may contain only *changed* resource versions (`name.0001.kpp`).
-  * brush-bridge reports the minimum version as `最低版本` in `FileInfo.details`. `compatibility()`
-    warns when a Krita 5 bundle goes to Krita 4. There is a "转换为 Krita 4 资源包" fix that re-packs
+  * brush-bridge reports the minimum version as `Minimum version` in `FileInfo.details`. `compatibility()`
+    warns when a Krita 5 bundle goes to Krita 4. There is a "Convert to a Krita 4 bundle" fix that re-packs
     the file in the format below.
 
 ## Where Krita keeps resources (Windows)

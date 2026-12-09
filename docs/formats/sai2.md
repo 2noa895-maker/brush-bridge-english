@@ -24,15 +24,15 @@ Settings layout:
 settings\
   sai2.ini                     UI settings (not touched)
   settings2.ssd                binary UI/state blob (not touched)
-  brushfom\blotmap\*.bmp       "渗化" brush forms   (256x256 grey noise)
-  brushfom\bristle\*.bmp       "鬃毛" brush forms   (63x63, black dot per hair on white)
-  brushfom\brshape\*.bmp[+ini] "笔刷形状"           (grey, white = paint)
-  scatter\*.bmp[+ini]          "散布形状"           (grey, white = paint)
+  brushfom\blotmap\*.bmp       blot brush forms    (256x256 grey noise)
+  brushfom\bristle\*.bmp       bristle brush forms  (63x63, black dot per hair on white)
+  brushfom\brshape\*.bmp[+ini] brush shapes         (grey, white = paint)
+  scatter\*.bmp[+ini]          scatter shapes       (grey, white = paint)
   brushtex\*.bmp               brush textures      (512x512 grey, tileable)
   papertex\*.bmp               paper textures      (512x512 grey, tileable)
-  custool\nrm\                 custom tools of normal layers   ("普通")
-  custool\ink\                 custom tools of linework layers ("墨水")
-  custool\shp\                 custom tools of shape layers    ("形状")
+  custool\nrm\                 custom tools of normal layers   ("Normal")
+  custool\ink\                 custom tools of linework layers ("Linework")
+  custool\shp\                 custom tools of shape layers    ("Shape")
   custool\*\bak\               previous versions of changed files (written by SAI2)
 ```
 
@@ -108,7 +108,7 @@ Section 0 is the header:
 | `tabflt`, `bzintf` | UI flags |
 | `tfmode` | 0 = one parameter set; 2 = the tool has a second parameter set (section 2) |
 | `name` (U) | display name |
-| `addt` (U) | memo. The writer stores `brush-bridge 转换自 <app>` here |
+| `addt` (U) | memo. The writer stores `brush-bridge converted from <app>` here |
 
 Section 1 holds the parameters. Section 2 holds the second parameter set (empty unless
 `tfmode=2`). Section 3 is always empty. Key order differs per tool type; the writer copies the
@@ -187,7 +187,7 @@ both installs examined). The registry `DisplayVersion` is only `2.0` for officia
 ## 4. Writing and installing
 
 `Sai2Codec.write()` creates a package folder (never overwrites; a unique name is chosen) with
-`scatter\`, `brushfom\brshape\`, `brushtex\`, `custool\nrm\N.saitdat` and `安装说明.txt` (manual
+`scatter\`, `brushfom\brshape\`, `brushtex\`, `custool\nrm\N.saitdat` and `INSTALL.txt` (manual
 instructions).
 
 How each model brush is written (`choose_mode`):
@@ -207,7 +207,7 @@ How each model brush is written (`choose_mode`):
    SAI2 runs; SAI2 picks the files up on its next start.
 2. Custom tools are written only while **no** `sai2.exe` is running, because SAI2 rewrites custool
    on exit. Otherwise the result has `needs_app_closed=True` and the assets are still installed.
-   New tools get new ids in `custool\nrm`. They are added to the group 「导入笔刷」 (option
+   New tools get new ids in `custool\nrm`. They are added to the group "Imported brushes" (option
    `group_name`), which is created as `_N.saitgrp` and appended to `_0.saitset`. A tool already
    registered with identical bytes is not added again.
 3. Every modified file (`_0.saitset`, or an existing group file) is first copied with
