@@ -130,7 +130,7 @@ def test_grid_checking_updates_count(qapp, win):
     r1 = grid.visualRect(t.proxy.index(1, 0))
     off = img.pixelColor(r1.left() + 2 + 6 + 4, r1.top() + 2 + 6 + 4)
     assert on.blue() > 200 and on.red() < 120, on.name()
-    assert off.red() > 200, off.name()
+    assert off.red() < 80, off.name()  # dark theme
 
 
 def test_grid_large_library_is_virtualised(qapp, win):

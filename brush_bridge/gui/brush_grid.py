@@ -17,6 +17,7 @@ import time
 from collections import OrderedDict
 from typing import Callable, Hashable, Iterable, Optional
 
+import numpy as np
 from PIL import Image, ImageOps
 from PySide6.QtCore import (
     QAbstractListModel, QModelIndex, QObject, QPointF, QRect, QRectF, QRunnable, QSize, QSortFilterProxyModel, Qt,
@@ -42,14 +43,19 @@ ROLE_GROUP = Qt.UserRole + 3
 # imaging
 # ---------------------------------------------------------------------------------------------
 def pil_to_qimage(img: Image.Image, size: int = THUMB) -> QImage:
-    """Square white thumbnail. Safe to call from worker threads (QImage only, no QPixmap)."""
-    if img.mode == "L":  # tip mask: 255 = paint → show dark paint on white
+    """Square dark thumbnail. Safe to call from worker threads (QImage only, no QPixmap)."""
+    if img.mode == "L":  # tip mask: 255 = paint → show light paint on dark
         a = ImageOps.autocontrast(img, cutoff=0.5) if img.getextrema()[1] < 250 else img
-        img = Image.new("RGBA", a.size, (30, 30, 36, 0))
+        img = Image.new("RGBA", a.size, (235, 235, 240, 0))
         img.putalpha(a)
     img = img.convert("RGBA")
+    rgb = np.asarray(img, np.int16)[..., :3]
+    alpha = img.getchannel("A")
+    if alpha.getextrema()[0] < 255 and int(np.ptp(rgb, axis=2).max()) < 24:  # monochrome ink: make it light
+        img = Image.new("RGBA", img.size, (235, 235, 240, 0))
+        img.putalpha(alpha)
     img.thumbnail((size - 8, size - 8), Image.LANCZOS)
-    bg = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+    bg = Image.new("RGBA", (size, size), (38, 39, 44, 255))
     bg.alpha_composite(img, ((size - img.width) // 2, (size - img.height) // 2))
     data = bg.tobytes("raw", "RGBA")
     return QImage(data, size, size, QImage.Format_RGBA8888).copy()
@@ -455,11 +461,11 @@ class BrushDelegate(QStyledItemDelegate):
         painter.setRenderHint(QPainter.Antialiasing, True)
         # card
         if checked:
-            bg, pen = QColor("#e3ecff"), QPen(ACCENT, 2.5)
+            bg, pen = QColor("#26375f"), QPen(ACCENT, 2.5)
         elif hover:
-            bg, pen = QColor("#f3f6fc"), QPen(QColor("#b8c8ec"), 1.2)
+            bg, pen = QColor("#30323b"), QPen(QColor("#5a6a96"), 1.2)
         else:
-            bg, pen = QColor("#ffffff"), QPen(QColor("#e6e6ec"), 1)
+            bg, pen = QColor("#26272c"), QPen(QColor("#3a3b42"), 1)
         if focus and not checked:
             pen = QPen(QColor("#8fa9e6"), 1.2, Qt.DashLine)
         painter.setPen(pen)
@@ -473,7 +479,7 @@ class BrushDelegate(QStyledItemDelegate):
             painter.drawPixmap(tr, pm)
         else:
             painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor("#f2f2f5"))
+            painter.setBrush(QColor("#2c2d33"))
             painter.drawRoundedRect(QRectF(tr), 6, 6)
             painter.setPen(QColor("#b5b5bd"))
             painter.drawText(tr, Qt.AlignCenter, "…")
@@ -494,7 +500,7 @@ class BrushDelegate(QStyledItemDelegate):
             painter.drawPath(path)
         else:
             painter.setPen(QPen(QColor("#6f7a90") if hover else QColor("#a3abbb"), 1.6))
-            painter.setBrush(QColor(255, 255, 255, 235))
+            painter.setBrush(QColor(38, 39, 44, 235))
             painter.drawRoundedRect(cb, 5, 5)
 
         # name (up to two lines)
@@ -505,7 +511,7 @@ class BrushDelegate(QStyledItemDelegate):
         fm = QFontMetrics(font)
         text_w = r.width() - 8
         l1, l2 = self._split(fm, self.model.refs[row].name or "", text_w)
-        painter.setPen(QColor("#1d4fc4") if checked else QColor("#222"))
+        painter.setPen(QColor("#9dbcff") if checked else QColor("#e6e6ea"))
         y = tr.bottom() + 5
         painter.drawText(QRect(r.left() + 4, y, text_w, fm.height()), Qt.AlignHCenter | Qt.AlignVCenter, l1)
         if l2:

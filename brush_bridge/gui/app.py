@@ -10,7 +10,7 @@ from typing import Any, Callable, Optional
 
 from PIL import Image
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QPixmap, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout,     QHeaderView, QInputDialog, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSplitter, QTableWidget,
@@ -50,26 +50,44 @@ def codec_label(c) -> str:
     return CODEC_LABELS.get(c.id, c.name)
 
 STYLE = """
-QWidget { font-size: 13px; }
-QMainWindow, QTabWidget::pane { background: #f6f6f8; }
-QTabBar::tab { padding: 8px 18px; font-size: 14px; }
-QTabBar::tab:selected { font-weight: bold; }
-QListWidget#sources { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 4px; }
+QWidget { font-size: 13px; color: #e6e6ea; }
+QMainWindow, QDialog { background: #1e1f23; }
+QTabWidget::pane { background: #1e1f23; border: none; }
+QTabBar::tab { padding: 8px 18px; font-size: 14px; background: #26272c; border: 1px solid #3a3b42; }
+QTabBar::tab:selected { font-weight: bold; background: #34353c; }
+QListWidget#sources, QTreeWidget#groups, QListView#grid { background: #26272c; border: 1px solid #3a3b42; border-radius: 6px; }
+QListWidget#sources, QTreeWidget#groups { padding: 4px; }
 QListWidget#sources::item { padding: 7px 6px; border-radius: 4px; }
 QListWidget#sources::item:selected { background: #2f6fed; color: white; }
-QTreeWidget#groups { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 4px; }
 QTreeWidget#groups::item { padding: 4px 2px; }
 QTreeWidget#groups::item:selected { background: #2f6fed; color: white; border-radius: 4px; }
-QListView#grid { background: white; border: 1px solid #ddd; border-radius: 6px; }
-QPushButton { padding: 6px 14px; border-radius: 5px; border: 1px solid #c8c8d0; background: white; }
-QPushButton:hover { background: #eef2fb; }
+QPushButton { padding: 6px 14px; border-radius: 5px; border: 1px solid #4a4b55; background: #34353c; color: #f0f0f3; }
+QPushButton:hover { background: #41434d; }
 QPushButton#primary { background: #2f6fed; color: white; border: none; font-size: 15px; font-weight: bold; padding: 10px 26px; }
 QPushButton#primary:hover { background: #255bd0; }
-QPushButton#primary:disabled { background: #a9bde8; }
+QPushButton#primary:disabled { background: #2c3a5c; color: #8e96aa; }
+QLineEdit, QComboBox, QTextBrowser, QTextEdit, QTableWidget { background: #26272c; border: 1px solid #3a3b42; border-radius: 4px; }
+QHeaderView::section { background: #34353c; border: none; padding: 5px; }
 QLabel#title { font-size: 16px; font-weight: bold; }
-QLabel#hint { color: #777; }
-QFrame#drop { border: 2px dashed #9aa7c2; border-radius: 12px; background: white; }
+QLabel#hint { color: #a0a2ac; }
+QFrame#drop { border: 2px dashed #5d6885; border-radius: 12px; background: #26272c; }
 """
+
+
+def dark_palette() -> QPalette:
+    """Colours for everything the stylesheet does not cover (dialogs, menus, tooltips)."""
+    p = QPalette()
+    for role, color in (
+        (QPalette.Window, "#1e1f23"), (QPalette.WindowText, "#e6e6ea"), (QPalette.Base, "#26272c"),
+        (QPalette.AlternateBase, "#2c2d33"), (QPalette.Text, "#e6e6ea"), (QPalette.Button, "#34353c"),
+        (QPalette.ButtonText, "#f0f0f3"), (QPalette.ToolTipBase, "#34353c"), (QPalette.ToolTipText, "#f0f0f3"),
+        (QPalette.PlaceholderText, "#8a8c96"), (QPalette.Highlight, "#2f6fed"),
+        (QPalette.HighlightedText, "#ffffff"), (QPalette.Link, "#7aa7ff"),
+    ):
+        p.setColor(role, QColor(color))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        p.setColor(QPalette.Disabled, role, QColor("#75767f"))
+    return p
 
 
 # ---------------------------------------------------------------------------------------------
@@ -255,7 +273,7 @@ class TransferPage(QWidget):
         f = it.font()
         f.setBold(True)
         it.setFont(f)
-        it.setForeground(QColor("#666"))
+        it.setForeground(QColor("#a0a2ac"))
         self.sources.addItem(it)
 
     def _rebuild_sources(self):
@@ -561,7 +579,7 @@ class AppsPage(QWidget):
             for c, text in enumerate((name, ver, status, where)):
                 item = QTableWidgetItem(text)
                 if not i and d.adapter.desktop:
-                    item.setForeground(QColor("#999"))
+                    item.setForeground(QColor("#75767f"))
                 self.table.setItem(r, c, item)
 
     def _open(self, row: int, _col: int):
@@ -641,7 +659,7 @@ class DiagnosePage(QWidget):
             self.report.setHtml(f"<h3>{path.name}</h3><p>❌ This file isn't recognized. Supported formats:</p><ul>" +
                                 "".join(f"<li>{c.name}</li>" for c in codecs()) + "</ul>")
             return
-        rows = "".join(f"<tr><td style='color:#666;padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in
+        rows = "".join(f"<tr><td style='color:#a0a2ac;padding-right:12px'>{k}</td><td>{v}</td></tr>" for k, v in
                        [("Format", info.format_name), ("Version", info.version or "—"),
                         ("Brush count", str(info.brush_count) if info.brush_count >= 0 else "—"), *info.details.items()])
         html = f"<h3>{path.name}</h3><table>{rows}</table>"
@@ -756,12 +774,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     f = QFont("Microsoft YaHei UI")
     f.setPointSize(10)
     app.setFont(f)
+    app.setStyle("Fusion")  # ignores the Windows theme, so colours stay consistent
+    app.setPalette(dark_palette())
     app.setStyleSheet(STYLE)
     icon = Path(__file__).with_name("icon.png")
     if icon.exists():
         app.setWindowIcon(QIcon(str(icon)))
     load_plugins()
     w = MainWindow()
+    for page in (w.transfer, w.apps_page, w.diag):  # Fusion would otherwise paint tab pages grey
+        page.setAutoFillBackground(False)
     w.show()
     files = [Path(a) for a in argv[1:] if Path(a).exists()]
     if files:
